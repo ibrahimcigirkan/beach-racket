@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beach Racket: Summer Smash</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-game { font-family: 'Fredoka', sans-serif; }
+    #gameWrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      background: #38bdf8;
+    }
+    .btn-touch {
+      transition: transform 0.08s ease, filter 0.12s ease;
+      touch-action: manipulation;
+    }
+    .btn-touch:active { transform: scale(0.92); filter: brightness(1.1); }
+    #joystickBase {
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.24), rgba(15,23,42,0.58));
+      border: 2px solid rgba(255,255,255,0.28);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.32), inset 0 2px 8px rgba(255,255,255,0.16);
+      position: relative;
+      touch-action: none;
+    }
+    #joystickKnob {
+      width: 50px;
+      height: 50px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #67e8f9, #0284c7);
+      border: 2px solid rgba(255,255,255,0.65);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.38);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameWrapper">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+    <!-- Üst HUD -->
+    <div id="hudTop" class="hidden absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/15 text-white shadow-xl z-10 whitespace-nowrap">
+      <div class="flex items-center gap-2">
+        <span class="text-cyan-300 font-bold text-xs sm:text-sm">SEN</span>
+        <span id="scorePlayer" class="font-game text-xl sm:text-2xl text-white">0</span>
+      </div>
+      <div class="h-6 w-px bg-white/20"></div>
+      <div class="flex flex-col items-center px-1">
+        <span id="matchModeLabel" class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">1v1 Maç</span>
+        <span id="rallyBadge" class="text-[11px] font-bold text-emerald-300">Ralli: 0</span>
+      </div>
+      <div class="h-6 w-px bg-white/20"></div>
+      <div class="flex items-center gap-2">
+        <span id="scoreAi" class="font-game text-xl sm:text-2xl text-white">0</span>
+        <span class="text-rose-300 font-bold text-xs sm:text-sm">RAKİP</span>
+      </div>
+      <div class="h-6 w-px bg-white/20 hidden sm:block"></div>
+      <button id="btnTheme" class="px-2.5 py-1 rounded-xl bg-indigo-500/45 hover:bg-indigo-500/65 border border-indigo-200/30 text-xs font-bold">Sahil: Gündüz</button>
+      <button id="btnWindSound" class="px-2.5 py-1 rounded-xl bg-cyan-500/35 hover:bg-cyan-500/55 border border-cyan-200/30 text-xs font-bold">Rüzgar: Açık</button>
+      <button id="btnPause" class="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">II</button>
+      <button id="btnMenuTop" class="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">Menü</button>
+    </div>
+
+    <!-- Alt Oyun Kontrolleri (Sol Joystick + Sağ Altlı Üstlü Ergonomik Tuşlar) -->
+    <div id="touchControls" class="hidden absolute bottom-4 left-5 right-5 flex justify-between items-end pointer-events-none z-10">
+      <div class="pointer-events-auto flex flex-col items-center gap-1">
+        <div id="joystickBase">
+          <div id="joystickKnob"></div>
+        </div>
+        <span class="text-[10px] font-bold tracking-wider text-white/80 uppercase drop-shadow">Hareket</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 items-end pointer-events-auto">
+        <button id="btnLob" class="btn-touch w-20 h-14 rounded-2xl bg-sky-500/95 border border-sky-200/45 text-white font-game text-xs shadow-lg leading-tight">
+          YÜKSELT<br><span class="text-[10px] font-sans opacity-90">S</span>
+        </button>
+        <button id="btnJump" class="btn-touch w-20 h-14 rounded-2xl bg-rose-500/95 border border-rose-200/45 text-white font-game text-xs shadow-lg leading-tight">
+          ZIPLA<br><span class="text-[10px] font-sans opacity-90">↑ / W</span>
+        </button>
+        <button id="btnPlase" class="btn-touch w-20 h-14 rounded-2xl bg-amber-400/95 border border-amber-100/55 text-slate-950 font-game text-xs shadow-lg leading-tight">
+          PLASE<br><span class="text-[10px] font-sans opacity-90">F</span>
+        </button>
+        <button id="btnHit" class="btn-touch w-24 h-16 rounded-2xl bg-emerald-400/95 border border-emerald-100/60 text-slate-950 font-game text-base shadow-xl leading-tight">
+          VUR<br><span class="text-[10px] font-sans opacity-90">SPACE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Ana Menü Ekranı -->
+    <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-sm z-20 p-4">
+      <h1 class="font-game text-4xl sm:text-6xl text-amber-300 drop-shadow-[0_4px_0_rgba(15,23,42,0.9)] tracking-wide mb-1 text-center">
+        BEACH RACKET
+      </h1>
+      <p class="text-white/90 font-bold text-xs sm:text-sm tracking-[0.25em] uppercase mb-6 text-center">
+        Summer Smash
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-3 w-full max-w-xl">
+        <button id="btnQuick" class="btn-touch flex-1 py-4 px-5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-game text-lg shadow-[0_6px_0_#b45309] border border-amber-100">
+          1v1 MAÇ
+        </button>
+        <button id="btnTournament" class="btn-touch flex-1 py-4 px-5 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-game text-lg shadow-[0_6px_0_#1e3a8a] border border-sky-200">
+          TURNUVA
+        </button>
+        <button id="btnEndless" class="btn-touch flex-1 py-4 px-5 rounded-2xl bg-gradient-to-b from-orange-400 to-rose-600 text-white font-game text-lg shadow-[0_6px_0_#9f1239] border border-orange-200">
+          SONSUZ RALLİ
+        </button>
+      </div>
+      <div class="mt-4 flex items-center gap-2 bg-slate-900/60 px-3 py-2 rounded-2xl border border-white/15">
+        <span class="text-[11px] font-bold text-white/75 uppercase mr-1">Sahil:</span>
+        <button data-beach="day" class="beach-select-btn px-3 py-1 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">Gündüz</button>
+        <button data-beach="sunset" class="beach-select-btn px-3 py-1 rounded-xl text-xs font-bold bg-white/15 text-white">Gün Batımı</button>
+        <button data-beach="night" class="beach-select-btn px-3 py-1 rounded-xl text-xs font-bold bg-white/15 text-white">Gece LED</button>
+      </div>
+      <p class="mt-5 text-xs text-white/75 text-center max-w-md">
+        Bilgisayarda: <b class="text-white">A/D veya ←/→</b> Hareket • <b class="text-white">W/↑</b> Zıpla • <b class="text-white">Space</b> Vur • <b class="text-white">S</b> Yükselt • <b class="text-white">F</b> Plase / Fake
+      </p>
+    </div>
+
+    <!-- Duraklatma Ekranı -->
+    <div id="pauseOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-sm z-20 p-4">
+      <h2 class="font-game text-4xl text-white mb-6">DURAKLATILDI</h2>
+      <div class="flex gap-3">
+        <button id="btnResume" class="btn-touch px-6 py-3 rounded-2xl bg-emerald-400 text-slate-950 font-game text-lg">DEVAM ET</button>
+        <button id="btnMenuPause" class="btn-touch px-6 py-3 rounded-2xl bg-white/15 text-white font-game text-lg border border-white/20">MENÜ</button>
+      </div>
+    </div>
+
+    <!-- Maç Sonu Ekranı -->
+    <div id="endOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 backdrop-blur-sm z-20 p-4">
+      <h2 id="endTitle" class="font-game text-4xl sm:text-5xl text-amber-300 mb-2">KAZANDIN!</h2>
+      <p id="endScore" class="text-white/90 text-lg font-bold mb-6">5 - 2</p>
+      <div class="flex gap-3">
+        <button id="btnRematch" class="btn-touch px-6 py-3 rounded-2xl bg-amber-400 text-slate-950 font-game text-lg">TEKRAR OYNA</button>
+        <button id="btnMenuEnd" class="btn-touch px-6 py-3 rounded-2xl bg-white/15 text-white font-game text-lg border border-white/20">MENÜ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 1280;
+    const H = 720;
+    const GROUND_Y = 615;
+    const NET_X = W / 2;
+    const NET_TOP = 478;
+    const GRAVITY = 1520;
+    const WIN_SCORE = 5;
+
+    // UI Elemanları
+    const hudTop = document.getElementById('hudTop');
+    const touchControls = document.getElementById('touchControls');
+    const menuOverlay = document.getElementById('menuOverlay');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+
+    // İsteğe bağlı Sprite (PNG) Hazır Altyapısı (GitHub'a geçince assets/ içine koyman yeterli)
+    const sprites = { player: null, ai: null, ball: null };
+    function loadOptionalSprite(key, src) {
+      const img = new Image();
+      img.onload = () => { sprites[key] = img; };
+      img.src = src;
+    }
+    // loadOptionalSprite('player', 'assets/player.png');
+    // loadOptionalSprite('ai', 'assets/ai.png');
+    // loadOptionalSprite('ball', 'assets/ball.png');
+
+    // Oyun Durumu
+    const state = {
+      mode: 'menu', // menu | playing | paused | gameover
+      matchType: 'quick', // quick | tournament | endless
+      playerScore: 0,
+      aiScore: 0,
+      bestRally: 0,
+      server: 'player',
+      rally: 0,
+      wind: 0,
+      ledScroll: 0,
+      cloudOffset: 0,
+      netShake: 0,
+      screenShake: 0,
+      bannerText: '',
+      bannerTimer: 0,
+      crowdMood: 'neutral', // neutral | cheer | shock | clap
+      crowdMoodTimer: 0,
+      fakeReadyTimer: 0,
+      beachTheme: 'day', // day | sunset | night
+      isNight: false,
+      windSoundOn: true,
+      time: 0
+    };
+
+    const keys = { left: false, right: false };
+    let joystickAxis = 0;
+
+    // Web Audio Rüzgar Sesi
+    let audioCtx = null;
+    let windGain = null;
+    function initWindAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return;
+      }
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 340;
+        windGain = audioCtx.createGain();
+        windGain.gain.value = state.windSoundOn ? 0.025 : 0;
+        noise.connect(filter);
+        filter.connect(windGain);
+        windGain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {}
+    }
+
+    function setWindSound(enabled) {
+      state.windSoundOn = enabled;
+      if (windGain && audioCtx) {
+        windGain.gain.setTargetAtTime(enabled ? 0.025 : 0, audioCtx.currentTime, 0.12);
+      }
+      document.getElementById('btnWindSound').textContent = enabled ? 'Rüzgar: Açık' : 'Rüzgar: Kapalı';
+    }
+
+    // Varlıklar
+    const player = { x: 260, y: GROUND_Y, vx: 0, vy: 0, onGround: true, swingTimer: 0, spinTimer: 0, swingType: 'hit', side: 'left' };
+    const ai = { x: 1020, y: GROUND_Y, vx: 0, vy: 0, onGround: true, swingTimer: 0, spinTimer: 0, swingType: 'hit', side: 'right' };
+    const ball = {
+      x: 288, y: GROUND_Y - 54,
+      vx: 0, vy: 0, r: 16,
+      angle: 0, spin: 0,
+      waitingServe: true,
+      lastHitter: null
+    };
+    const particles = [];
+    const ballTrail = [];
+    const hitRings = [];
+    const spectators = [];
+    const specColors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#a855f7', '#06b6d4', '#f97316'];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 20; col++) {
+        spectators.push({
+          x: 138 + col * 52 + (row % 2) * 16,
+          y: 416 + row * 22,
+          shirt: specColors[(row * 7 + col * 3) % specColors.length],
+          skin: (row + col) % 2 === 0 ? '#fed7aa' : '#fdba74'
+        });
+      }
+    }
+
+    function showBanner(text, duration = 1.0) {
+      state.bannerText = text;
+      state.bannerTimer = duration;
+    }
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 190;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 40,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          size: 3 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function spawnHitRing(x, y, color = '#fde047') {
+      hitRings.push({ x, y, r: 10, maxR: 58, life: 0.28, maxLife: 0.28, color });
+    }
+
+    function updateHUD() {
+      document.getElementById('scorePlayer').textContent = state.matchType === 'endless' ? state.rally : state.playerScore;
+      document.getElementById('scoreAi').textContent = state.matchType === 'endless' ? state.bestRally : state.aiScore;
+      document.getElementById('rallyBadge').textContent = state.matchType === 'endless' ? `En İyi: ${state.bestRally}` : `Ralli: ${state.rally}`;
+      document.getElementById('matchModeLabel').textContent =
+        state.matchType === 'tournament' ? 'Turnuva' :
+        state.matchType === 'endless' ? 'Sonsuz Ralli' : '1v1 Maç';
+
+      const btnPlase = document.getElementById('btnPlase');
+      const btnHit = document.getElementById('btnHit');
+      const comboReady = state.fakeReadyTimer > 0;
+      if (btnPlase) {
+        btnPlase.innerHTML = comboReady
+          ? 'FAKE<br><span class="text-[10px] font-sans opacity-90">F</span>'
+          : 'PLASE<br><span class="text-[10px] font-sans opacity-90">F</span>';
+      }
+      if (btnHit) {
+        btnHit.innerHTML = comboReady
+          ? 'SMAÇ<br><span class="text-[10px] font-sans opacity-90">SPACE</span>'
+          : 'VUR<br><span class="text-[10px] font-sans opacity-90">SPACE</span>';
+        btnHit.className = comboReady
+          ? 'btn-touch w-24 h-16 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-600 border border-yellow-200/80 text-white font-game text-base shadow-xl leading-tight'
+          : 'btn-touch w-24 h-16 rounded-2xl bg-emerald-400/95 border border-emerald-100/60 text-slate-950 font-game text-base shadow-xl leading-tight';
+      }
+    }
+
+    function resetPoint(server) {
+      state.server = server;
+      state.rally = 0;
+      state.fakeReadyTimer = 0;
+      player.x = 260; player.y = GROUND_Y; player.vx = 0; player.vy = 0; player.onGround = true;
+      ai.x = 1020; ai.y = GROUND_Y; ai.vx = 0; ai.vy = 0; ai.onGround = true;
+      ball.vx = 0; ball.vy = 0; ball.spin = 0; ball.waitingServe = true; ball.lastHitter = null;
+      ballTrail.length = 0;
+      hitRings.length = 0;
+      if (server === 'player') {
+        ball.x = player.x + 28;
+        ball.y = player.y - 54;
+      } else {
+        ball.x = ai.x - 28;
+        ball.y = ai.y - 54;
+      }
+      updateHUD();
+    }
+
+    function startMatch(type) {
+      initWindAudio();
+      state.matchType = type;
+      state.playerScore = 0;
+      state.aiScore = 0;
+      state.mode = 'playing';
+      state.crowdMood = 'neutral';
+      state.crowdMoodTimer = 0;
+      menuOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      hudTop.classList.remove('hidden');
+      touchControls.classList.remove('hidden');
+      resetPoint('player');
+      showBanner('MAÇ BAŞLADI!', 1.2);
+    }
+
+    function openMenu() {
+      state.mode = 'menu';
+      hudTop.classList.add('hidden');
+      touchControls.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      menuOverlay.classList.remove('hidden');
+    }
+
+    function awardPoint(winner, reasonText) {
+      if (state.matchType === 'endless') {
+        if (state.rally > state.bestRally) state.bestRally = state.rally;
+        state.crowdMood = 'shock';
+        state.crowdMoodTimer = 1.1;
+        updateHUD();
+        showBanner(`RALLİ BİTTİ: ${state.rally}`, 1.1);
+        resetPoint('player');
+        return;
+      }
+
+      if (winner === 'player') state.playerScore++;
+      else state.aiScore++;
+      state.fakeReadyTimer = 0;
+
+      if (reasonText === 'OUT!') state.crowdMood = 'shock';
+      else if (winner === 'player') state.crowdMood = 'cheer';
+      else state.crowdMood = 'clap';
+      state.crowdMoodTimer = 1.6;
+
+      updateHUD();
+      showBanner(reasonText, 1.1);
+
+      if (state.playerScore >= WIN_SCORE || state.aiScore >= WIN_SCORE) {
+        state.mode = 'gameover';
+        document.getElementById('endTitle').textContent = state.playerScore > state.aiScore ? 'KAZANDIN!' : 'RAKİP KAZANDI';
+        document.getElementById('endScore').textContent = `${state.playerScore} - ${state.aiScore}`;
+        touchControls.classList.add('hidden');
+        endOverlay.classList.remove('hidden');
+      } else {
+        resetPoint(winner);
+      }
+    }
+
+    function playerJump() {
+      if (state.mode !== 'playing') return;
+      if (player.onGround) {
+        player.vy = -670;
+        player.onGround = false;
+      }
+    }
+
+    function playerAction(type = 'hit') {
+      if (state.mode !== 'playing') return;
+      player.swingTimer = 0.22;
+      player.swingType = type;
+
+      if (ball.waitingServe && state.server === 'player') {
+        ball.waitingServe = false;
+        ball.lastHitter = 'player';
+        if (type === 'lob') {
+          ball.vx = 25; ball.vy = -880; ball.spin = 4;
+          state.fakeReadyTimer = 2.6;
+          showBanner('YÜKSELT!', 0.65);
+        } else if (type === 'fake') {
+          ball.vx = 430; ball.vy = -660; ball.spin = 2;
+          state.fakeReadyTimer = 0;
+        } else {
+          ball.vx = 640; ball.vy = -700; ball.spin = 7;
+          state.fakeReadyTimer = 0;
+        }
+        state.rally = 1;
+        spawnParticles(ball.x, ball.y, '#fef08a', 8);
+        updateHUD();
+        return;
+      }
+
+      const dist = Math.hypot(ball.x - player.x, ball.y - (player.y - 54));
+      if (dist <= 135 && !ball.waitingServe) {
+        ball.lastHitter = 'player';
+        state.rally++;
+        if (type === 'lob') {
+          ball.vx = 20; ball.vy = -900; ball.spin = 5;
+          state.fakeReadyTimer = 2.6;
+          showBanner('YÜKSELT!', 0.65);
+        } else if (type === 'fake') {
+          const isFake = state.fakeReadyTimer > 0;
+          ball.vx = isFake ? 390 : 455;
+          ball.vy = isFake ? -590 : -640;
+          ball.spin = -4;
+          showBanner(isFake ? 'FAKE!' : 'PLASE!', 0.65);
+          state.fakeReadyTimer = 0;
+        } else {
+          const isComboSmash = state.fakeReadyTimer > 0;
+          state.fakeReadyTimer = 0;
+          if (isComboSmash || !player.onGround) {
+            player.spinTimer = 0.42;
+            ball.vx = isComboSmash ? 860 : 760;
+            ball.vy = isComboSmash ? -290 : -260;
+            ball.spin = 16;
+            state.crowdMood = 'cheer';
+            state.crowdMoodTimer = 1.4;
+            state.screenShake = isComboSmash ? 9 : 6;
+            showBanner(isComboSmash ? 'KOMBO SMAÇ!' : 'SMAÇ!', 0.85);
+            spawnParticles(ball.x, ball.y, '#f97316', 16);
+            spawnParticles(ball.x, ball.y, '#fde047', 12);
+            spawnHitRing(ball.x, ball.y, isComboSmash ? '#f97316' : '#fde047');
+          } else {
+            ball.vx = 630; ball.vy = -680; ball.spin = 6;
+            state.screenShake = 3;
+            spawnHitRing(ball.x, ball.y, '#38bdf8');
+          }
+        }
+        if (state.matchType === 'endless' && state.rally > state.bestRally) state.bestRally = state.rally;
+        spawnParticles(ball.x, ball.y, '#ffffff', 8);
+        updateHUD();
+      }
+    }
+
+    function update(dt) {
+      state.time += dt;
+      state.ledScroll += dt * 75;
+      state.cloudOffset = (state.cloudOffset + dt * 14) % (W + 300);
+      if (state.netShake > 0) state.netShake = Math.max(0, state.netShake - dt * 16);
+      if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
+      if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+      if (state.crowdMoodTimer > 0) {
+        state.crowdMoodTimer = Math.max(0, state.crowdMoodTimer - dt);
+        if (state.crowdMoodTimer === 0) state.crowdMood = 'neutral';
+      }
+      if (state.fakeReadyTimer > 0) {
+        state.fakeReadyTimer = Math.max(0, state.fakeReadyTimer - dt);
+        if (state.fakeReadyTimer === 0) updateHUD();
+      }
+
+      if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
+      if (ai.swingTimer > 0) ai.swingTimer = Math.max(0, ai.swingTimer - dt);
+      if (player.spinTimer > 0) player.spinTimer = Math.max(0, player.spinTimer - dt);
+      if (ai.spinTimer > 0) ai.spinTimer = Math.max(0, ai.spinTimer - dt);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 420 * dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = hitRings.length - 1; i >= 0; i--) {
+        const hr = hitRings[i];
+        hr.life -= dt;
+        hr.r += ((hr.maxR - hr.r) * dt * 14);
+        if (hr.life <= 0) hitRings.splice(i, 1);
+      }
+
+      if (state.mode !== 'playing') return;
+
+      // Oyuncu Hareketi (Klavye + Sol Analog Joystick)
+      const moveSpeed = 380;
+      let moveInput = 0;
+      if (keys.left) moveInput -= 1;
+      if (keys.right) moveInput += 1;
+      if (Math.abs(joystickAxis) > 0.08) moveInput = joystickAxis;
+      player.vx = moveInput * moveSpeed;
+      player.x = Math.max(115, Math.min(NET_X - 42, player.x + player.vx * dt));
+
+      // Oyuncu Yerçekimi
+      if (!player.onGround) {
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+        if (player.y >= GROUND_Y) {
+          player.y = GROUND_Y;
+          player.vy = 0;
+          player.onGround = true;
+        }
+      }
+
+      // Yapay Zeka (Rakip)
+      let aiTargetX = 960;
+      if (ball.waitingServe && state.server === 'ai') {
+        aiTargetX = 1020;
+        if (Math.random() < dt * 1.4) {
+          ball.waitingServe = false;
+          ball.lastHitter = 'ai';
+          ball.vx = -620;
+          ball.vy = -700;
+          ball.spin = -6;
+          ai.swingTimer = 0.22;
+          state.rally = 1;
+          updateHUD();
+        }
+      } else if (ball.x > NET_X - 20) {
+        aiTargetX = Math.max(NET_X + 46, Math.min(1150, ball.x + 14));
+      }
+      const aiDiff = aiTargetX - ai.x;
+      const aiSpeed = state.matchType === 'tournament' ? 310 : 260;
+      ai.x += Math.max(-aiSpeed * dt, Math.min(aiSpeed * dt, aiDiff));
+
+      if (!ai.onGround) {
+        ai.vy += GRAVITY * dt;
+        ai.y += ai.vy * dt;
+        if (ai.y >= GROUND_Y) {
+          ai.y = GROUND_Y;
+          ai.vy = 0;
+          ai.onGround = true;
+        }
+      }
+
+      // Top Hareketi
+      if (ball.waitingServe) {
+        if (state.server === 'player') {
+          ball.x = player.x + 28;
+          ball.y = player.y - 54;
+        } else {
+          ball.x = ai.x - 28;
+          ball.y = ai.y - 54;
+        }
+        return;
+      }
+
+      ball.vy += GRAVITY * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.angle += ball.spin * dt;
+      ballTrail.push({ x: ball.x, y: ball.y, hot: Math.abs(ball.vx) > 700 });
+      if (ballTrail.length > 10) ballTrail.shift();
+
+      // File Çarpışması
+      if (Math.abs(ball.x - NET_X) < ball.r + 6 && ball.y + ball.r > NET_TOP) {
+        if (ball.y - ball.r < NET_TOP + 12 && ball.vy > 0) {
+          ball.y = NET_TOP - ball.r;
+          ball.vy = -ball.vy * 0.65;
+          state.netShake = 6;
+          spawnParticles(ball.x, ball.y, '#e2e8f0', 6);
+        } else {
+          ball.vx = -ball.vx * 0.65;
+          ball.x = ball.x < NET_X ? NET_X - ball.r - 6 : NET_X + ball.r + 6;
+          state.netShake = 6;
+          spawnParticles(ball.x, ball.y, '#e2e8f0', 6);
+        }
+      }
+
+      // AI Vuruş
+      const aiDist = Math.hypot(ball.x - ai.x, ball.y - (ai.y - 54));
+      if (aiDist < 96 && ball.x > NET_X + 10 && ball.lastHitter !== 'ai') {
+        ball.lastHitter = 'ai';
+        ai.swingTimer = 0.22;
+        state.rally++;
+        ball.vx = -(560 + Math.random() * 140);
+        ball.vy = -(660 + Math.random() * 110);
+        ball.spin = -6;
+        spawnParticles(ball.x, ball.y, '#fda4af', 8);
+        updateHUD();
+      }
+
+      // Yere Düşme / Saha İçi-Dışı Kontrolü
+      if (ball.y >= GROUND_Y - ball.r) {
+        ball.y = GROUND_Y - ball.r;
+        const inLeft = ball.x >= 55 && ball.x < NET_X;
+        const inRight = ball.x >= NET_X && ball.x <= 1225;
+        if (!inLeft && !inRight) {
+          const winner = ball.lastHitter === 'player' ? 'ai' : 'player';
+          awardPoint(winner, 'OUT!');
+        } else if (inLeft) {
+          awardPoint('ai', 'SAYI!');
+        } else {
+          awardPoint('player', 'SAYI!');
+        }
+      }
+    }
+
+    function drawBackground() {
+      // Gökyüzü (Gündüz / Gün Batımı / Gece)
+      const sky = ctx.createLinearGradient(0, 0, 0, 390);
+      if (state.beachTheme === 'night') {
+        sky.addColorStop(0, '#020617');
+        sky.addColorStop(0.55, '#0f172a');
+        sky.addColorStop(1, '#1e3a8a');
+      } else if (state.beachTheme === 'sunset') {
+        sky.addColorStop(0, '#4c1d95');
+        sky.addColorStop(0.5, '#ea580c');
+        sky.addColorStop(1, '#fde047');
+      } else {
+        sky.addColorStop(0, '#0ea5e9');
+        sky.addColorStop(0.55, '#38bdf8');
+        sky.addColorStop(1, '#bae6fd');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, 390);
+
+      // Güneş / Ay ve Yıldızlar
+      if (state.isNight) {
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        for (let i = 0; i < 24; i++) {
+          const sx = (i * 173) % W;
+          const sy = (i * 67) % 210 + 18;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.arc(1040, 108, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(1050, 102, 24, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const sunGrad = ctx.createRadialGradient(1040, 108, 12, 1040, 108, 110);
+        sunGrad.addColorStop(0, 'rgba(254, 249, 195, 1)');
+        sunGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.75)');
+        sunGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath(); ctx.arc(1040, 108, 110, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(1040, 108, 38, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Yumuşak Bulutlar
+      ctx.fillStyle = state.isNight ? 'rgba(148,163,184,0.22)' : 'rgba(255,255,255,0.78)';
+      const drawCloud = (cx, cy, s) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 24 * s, cy - 10 * s, 28 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 52 * s, cy, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud((200 + state.cloudOffset) % (W + 240) - 120, 110, 1.0);
+      drawCloud((760 + state.cloudOffset * 0.7) % (W + 240) - 120, 145, 0.85);
+
+      // Martılar
+      ctx.strokeStyle = state.isNight ? 'rgba(203,213,225,0.45)' : 'rgba(15,23,42,0.42)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const mx = 280 + i * 190 + Math.sin(state.time * 0.8 + i) * 18;
+        const my = 120 + (i % 2) * 32 + Math.cos(state.time * 1.4 + i) * 6;
+        const flap = Math.sin(state.time * 4 + i * 2) * 5;
+        ctx.beginPath();
+        ctx.moveTo(mx - 10, my + flap);
+        ctx.quadraticCurveTo(mx - 4, my - 5, mx, my);
+        ctx.quadraticCurveTo(mx + 4, my - 5, mx + 10, my + flap);
+        ctx.stroke();
+      }
+
+      // Deniz
+      const sea = ctx.createLinearGradient(0, 382, 0, 495);
+      if (state.beachTheme === 'night') {
+        sea.addColorStop(0, '#082f49');
+        sea.addColorStop(0.5, '#0c4a6e');
+        sea.addColorStop(1, '#075985');
+      } else if (state.beachTheme === 'sunset') {
+        sea.addColorStop(0, '#7c2d12');
+        sea.addColorStop(0.5, '#c2410c');
+        sea.addColorStop(1, '#fb923c');
+      } else {
+        sea.addColorStop(0, '#0284c7');
+        sea.addColorStop(0.5, '#06b6d4');
+        sea.addColorStop(1, '#22d3ee');
+      }
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, 382, W, 115);
+
+      // Denizde süzülen yelkenliler (tam su yüzeyinde yansımalı)
+      const drawSailboat = (bx, by, scale = 1) => {
+        ctx.save();
+        ctx.translate(bx, by + Math.sin(state.time * 1.6 + bx) * 1.5);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(-16, 4, 32, 3);
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.lineTo(12, 7); ctx.lineTo(-12, 7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, -28); ctx.lineTo(15, -2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-2, -22); ctx.lineTo(-13, -2); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      };
+      drawSailboat(220, 392, 0.9);
+      drawSailboat(1065, 397, 0.78);
+
+      // Kumsal ve kıyı köpüğü
+      const sandGrad = ctx.createLinearGradient(0, 476, 0, H);
+      if (state.isNight) {
+        sandGrad.addColorStop(0, '#785a32');
+        sandGrad.addColorStop(0.28, '#926d3a');
+        sandGrad.addColorStop(1, '#5c411d');
+      } else {
+        sandGrad.addColorStop(0, '#fcd34d');
+        sandGrad.addColorStop(0.25, '#fde68a');
+        sandGrad.addColorStop(1, '#f59e0b');
+      }
+      ctx.fillStyle = sandGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 488);
+      for (let x = 0; x <= W; x += 64) {
+        ctx.lineTo(x, 482 + Math.sin(x * 0.015 + state.time * 1.4) * 5);
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 48) {
+        const y = 482 + Math.sin(x * 0.015 + state.time * 1.4) * 5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Doğal Palmiye Ağaçları (Boğumlu gövde, hindistan cevizi, çift tonlu yapraklar)
+      const drawPalm = (px, py, flip = 1) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(flip, 1);
+        const steps = 11;
+        const trunkPts = [];
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const tx = (1 - u) * (1 - u) * 0 + 2 * (1 - u) * u * 26 + u * u * 10;
+          const ty = (1 - u) * (1 - u) * 0 + 2 * (1 - u) * u * -98 + u * u * -198;
+          trunkPts.push({ x: tx, y: ty, w: 22 - u * 10 });
+        }
+        for (let i = 0; i < steps; i++) {
+          const p0 = trunkPts[i], p1 = trunkPts[i + 1];
+          ctx.fillStyle = i % 2 === 0 ? '#78350f' : '#92400e';
+          ctx.beginPath();
+          ctx.moveTo(p0.x - p0.w * 0.5, p0.y);
+          ctx.lineTo(p1.x - p1.w * 0.48, p1.y);
+          ctx.lineTo(p1.x + p1.w * 0.48, p1.y);
+          ctx.lineTo(p0.x + p0.w * 0.5, p0.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const drawFrond = (angle, len, curve, darkCol, lightCol) => {
+          ctx.save();
+          ctx.translate(10, -198);
+          ctx.rotate(angle);
+          ctx.fillStyle = darkCol;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(len * 0.48, -curve - 14, len, curve * 0.45);
+          ctx.quadraticCurveTo(len * 0.52, -curve + 10, 0, 0);
+          ctx.fill();
+          ctx.fillStyle = lightCol;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(len * 0.45, -curve - 12, len * 0.92, curve * 0.25);
+          ctx.quadraticCurveTo(len * 0.48, -curve - 1, 0, 0);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawFrond(-2.65, 92, 22, '#14532d', '#16a34a');
+        drawFrond(-2.15, 104, 18, '#166534', '#22c55e');
+        drawFrond(-1.55, 86, 16, '#15803d', '#4ade80');
+        drawFrond(-0.85, 98, 18, '#166534', '#22c55e');
+        drawFrond(-0.22, 106, 24, '#14532d', '#16a34a');
+        drawFrond(0.32, 92, 26, '#15803d', '#22c55e');
+        for (const c of [{ x: 4, y: -190 }, { x: 15, y: -189 }, { x: 10, y: -183 }]) {
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath(); ctx.arc(c.x, c.y, 6, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      };
+      drawPalm(42, GROUND_Y - 122, 1);
+      drawPalm(1238, GROUND_Y - 122, -1);
+
+      // Gece Sahil LED Lamba Direkleri
+      if (state.isNight) {
+        for (const lx of [148, 1132]) {
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(lx - 4, 240, 8, GROUND_Y - 260);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.roundRect(lx - 20, 232, 40, 10, 4); ctx.fill();
+          const glow = ctx.createRadialGradient(lx, 242, 6, lx, 340, 210);
+          glow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+          glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(lx, 320, 210, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Gölgeli Ahşap Sahil Tribünü (Sağdan ve soldan daraltılmış, yatay)
+      const standTop = 398, standBottom = GROUND_Y - 125;
+      const standX = 96, standW = 1088;
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.30)';
+      ctx.beginPath(); ctx.roundRect(standX - 18, standBottom - 2, standW + 36, 16, 8); ctx.fill();
+
+      const standGrad = ctx.createLinearGradient(0, standTop, 0, standBottom);
+      standGrad.addColorStop(0, '#5c3415');
+      standGrad.addColorStop(0.5, '#451a03');
+      standGrad.addColorStop(1, '#291002');
+      ctx.fillStyle = standGrad;
+      ctx.fillRect(standX, standTop, standW, standBottom - standTop);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(standX, 422, standW, 7);
+      ctx.fillRect(standX, 446, standW, 7);
+
+      ctx.fillStyle = '#3b1d0a';
+      ctx.fillRect(standX - 10, standTop - 8, standW + 20, 10);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(standX - 10, standTop - 8, standW + 20, 3.5);
+
+      const postXs = [standX - 8, 360, 640, 920, standX + standW - 2];
+      for (const px of postXs) {
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(px, standTop - 2, 10, standBottom - standTop + 10);
+      }
+
+      // Kayar LED Tabela
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(standX, standBottom - 26, standW, 26);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(standX, standBottom - 26, standW, 2);
+      ctx.fillRect(standX, standBottom - 2, standW, 2);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(standX, standBottom - 26, standW, 26); ctx.clip();
+      ctx.font = 'bold 14px Inter';
+      ctx.fillStyle = '#7dd3fc';
+      const ledText = 'BEACH RACKET SUMMER SMASH • CANLI TURNUVA • ÇİFT VURUŞ FAULDÜR • ';
+      const offset = state.ledScroll % 580;
+      for (let x = standX - offset; x < standX + standW + 40; x += 580) {
+        ctx.fillText(ledText, x, standBottom - 8);
+      }
+      ctx.restore();
+
+      // Seyirciler (Kafa ve gövde topu takip eder, sayı/smaç/out anlarında farklı tepki verir)
+      const excited = state.rally >= 5 || state.crowdMood === 'cheer';
+      const shocked = state.crowdMood === 'shock';
+      const clapping = state.crowdMood === 'clap';
+      for (let i = 0; i < spectators.length; i++) {
+        const s = spectators[i];
+        const hop = excited ? Math.abs(Math.sin(state.time * 9 + i)) * 6 : shocked ? Math.sin(state.time * 18 + i) * 2 : 0;
+        const lookDir = Math.max(-1, Math.min(1, (ball.x - s.x) / 360));
+        const bodyLean = lookDir * 2.2;
+        ctx.save();
+        ctx.translate(s.x, s.y - hop);
+        ctx.fillStyle = s.shirt;
+        ctx.beginPath(); ctx.roundRect(-9 + bodyLean * 0.5, 6, 18, 13, 5); ctx.fill();
+        ctx.fillStyle = s.skin;
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(bodyLean, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(bodyLean + lookDir * 2.5, -1, 1.4, 0, Math.PI * 2); ctx.fill();
+        if (clapping && Math.sin(state.time * 16 + i) > 0) {
+          ctx.fillStyle = s.skin;
+          ctx.beginPath(); ctx.arc(-6, 8, 2.5, 0, Math.PI * 2); ctx.arc(6, 8, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Hakem Kulesi ve Hakem (Sahanın Tam Ortasında)
+      const refX = NET_X;
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(refX - 22, GROUND_Y - 170, 5, 140);
+      ctx.fillRect(refX + 17, GROUND_Y - 170, 5, 140);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(refX - 26, GROUND_Y - 178, 52, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(refX - 10, GROUND_Y - 210, 20, 32);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(refX - 6, GROUND_Y - 210, 4, 32);
+      ctx.fillRect(refX + 2, GROUND_Y - 210, 4, 32);
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath(); ctx.arc(refX, GROUND_Y - 222, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(refX, GROUND_Y - 225, 11, Math.PI, 0); ctx.fill();
+
+      // Düz, temiz ve sade plaj sahası çizgileri
+      ctx.save();
+      const courtX = 64;
+      const courtY = GROUND_Y - 62;
+      const courtW = W - 128;
+      const courtH = 124;
+
+      // Hafif saha tabanı
+      ctx.fillStyle = state.isNight ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.12)';
+      ctx.fillRect(courtX, courtY, courtW, courtH);
+
+      // Dış saha sınır çizgisi
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(courtX, courtY, courtW, courtH);
+
+      // Servis / hücum çizgileri ve orta çizgi
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(NET_X - 260, courtY);
+      ctx.lineTo(NET_X - 260, courtY + courtH);
+      ctx.moveTo(NET_X + 260, courtY);
+      ctx.lineTo(NET_X + 260, courtY + courtH);
+      ctx.moveTo(NET_X, courtY);
+      ctx.lineTo(NET_X, courtY + courtH);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawNet() {
+      const shake = Math.sin(state.time * 40) * state.netShake;
+      const courtBottom = GROUND_Y + 62;
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+      ctx.lineWidth = 1.5;
+      for (let y = NET_TOP; y < courtBottom - 4; y += 11) {
+        ctx.beginPath();
+        ctx.moveTo(NET_X - 5 + shake, y);
+        ctx.lineTo(NET_X + 5 + shake, y);
+        ctx.stroke();
+      }
+      // File direği tam orta saha çizgisiyle (NET_X) ve alt saha çizgisiyle (GROUND_Y + 62) birebir hizalı
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(NET_X - 4, NET_TOP - 2, 8, courtBottom - NET_TOP + 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(NET_X - 6, NET_TOP - 6, 12, 10);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(NET_X - 7, courtBottom - 4, 14, 7);
+    }
+
+    function drawCharacter(p, isPlayer) {
+      const sprite = isPlayer ? sprites.player : sprites.ai;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = 'rgba(15,23,42,0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 32, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (sprite) {
+        ctx.drawImage(sprite, -45, -110, 90, 110);
+        ctx.restore();
+        return;
+      }
+
+      const dir = isPlayer ? 1 : -1;
+      const swing = p.swingTimer > 0 ? Math.sin((p.swingTimer / 0.22) * Math.PI) * 0.95 * dir : 0;
+
+      if (p.spinTimer > 0) {
+        const spinAngle = (1 - p.spinTimer / 0.42) * Math.PI * 2 * dir;
+        ctx.translate(0, -54);
+        ctx.rotate(spinAngle);
+        ctx.translate(0, 54);
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 18;
+      }
+
+      // Bacaklar & Terlik
+      ctx.fillStyle = isPlayer ? '#fed7aa' : '#fdba74';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-14, -28, 10, 26, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(4, -28, 10, 26, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isPlayer ? '#06b6d4' : '#f43f5e';
+      ctx.beginPath(); ctx.roundRect(-16, -5, 14, 5, 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(2, -5, 14, 5, 2); ctx.fill();
+
+      // Şort ve Şerit
+      ctx.fillStyle = isPlayer ? '#0284c7' : '#e11d48';
+      ctx.beginPath(); ctx.roundRect(-18, -44, 36, 20, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isPlayer ? '#fde047' : '#f8fafc';
+      ctx.fillRect(-16, -34, 32, 3);
+
+      // Tişört / Atlet
+      ctx.fillStyle = isPlayer ? '#f8fafc' : '#1e293b';
+      ctx.beginPath(); ctx.roundRect(-19, -78, 38, 38, 8); ctx.fill(); ctx.stroke();
+      if (isPlayer) {
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(-10, -76, 20, 6);
+      }
+
+      // Baş (Cartoon)
+      ctx.fillStyle = isPlayer ? '#fed7aa' : '#fdba74';
+      ctx.beginPath(); ctx.arc(0, -98, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Ters şapka (Oyuncu) / Kafa bandı (Rakip)
+      if (isPlayer) {
+        ctx.fillStyle = '#06b6d4';
+        ctx.beginPath(); ctx.arc(0, -103, 21, Math.PI, 0); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-30, -106, 18, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.roundRect(-2, -102, 18, 9, 3); ctx.fill(); // güneş gözlüğü
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-21, -108, 42, 7);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-6, -96, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Kol ve Raket (Yüzün daha altında, doğal gövde/bel hizasında)
+      ctx.save();
+      ctx.translate(18 * dir, -44);
+      ctx.rotate(0.55 * dir + swing);
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-3, -20, 6, 26);
+      ctx.fillStyle = isPlayer ? '#ef4444' : '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(0, -34, 14, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isPlayer ? '#4ade80' : '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(0, -34, 10, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawBall() {
+      if (!ball.waitingServe && ballTrail.length > 1) {
+        for (let i = 0; i < ballTrail.length; i++) {
+          const t = ballTrail[i];
+          const alpha = (i + 1) / ballTrail.length;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.35;
+          ctx.fillStyle = t.hot ? '#f97316' : '#fef08a';
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, ball.r * (0.35 + alpha * 0.55), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.translate(ball.x, ball.y);
+      ctx.rotate(ball.angle);
+      if (sprites.ball) {
+        ctx.drawImage(sprites.ball, -ball.r, -ball.r, ball.r * 2, ball.r * 2);
+      } else {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(-5, 0, ball.r * 0.72, -0.9, 0.9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const hr of hitRings) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, hr.life / hr.maxLife);
+        ctx.strokeStyle = hr.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(hr.x, hr.y, hr.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBanner() {
+      if (state.bannerTimer <= 0 || !state.bannerText) return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.bannerTimer * 2);
+      ctx.font = '700 44px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+      ctx.strokeText(state.bannerText, W / 2, 195);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(state.bannerText, W / 2, 195);
+      ctx.restore();
+    }
+
+    let lastTime = 0;
+    function loop(ts) {
+      const dt = Math.min(0.033, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+      update(dt);
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (state.screenShake > 0) {
+        const sx = (Math.random() - 0.5) * state.screenShake;
+        const sy = (Math.random() - 0.5) * state.screenShake;
+        ctx.translate(sx, sy);
+      }
+      drawBackground();
+      drawCharacter(player, true);
+      drawCharacter(ai, false);
+      drawNet();
+      drawBall();
+      drawParticles();
+      drawBanner();
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    // Event Dinleyicileri
+    document.getElementById('btnQuick').addEventListener('click', () => startMatch('quick'));
+    document.getElementById('btnTournament').addEventListener('click', () => startMatch('tournament'));
+    document.getElementById('btnEndless').addEventListener('click', () => startMatch('endless'));
+    document.getElementById('btnRematch').addEventListener('click', () => startMatch(state.matchType));
+    function setBeachTheme(theme) {
+      state.beachTheme = theme;
+      state.isNight = theme === 'night';
+      const label = theme === 'night' ? 'Gece' : theme === 'sunset' ? 'Gün Batımı' : 'Gündüz';
+      document.getElementById('btnTheme').textContent = `Sahil: ${label}`;
+      document.querySelectorAll('.beach-select-btn').forEach(btn => {
+        const active = btn.dataset.beach === theme;
+        btn.className = active
+          ? 'beach-select-btn px-3 py-1 rounded-xl text-xs font-bold bg-amber-400 text-slate-950'
+          : 'beach-select-btn px-3 py-1 rounded-xl text-xs font-bold bg-white/15 text-white';
+      });
+    }
+
+    document.getElementById('btnTheme').addEventListener('click', () => {
+      const order = ['day', 'sunset', 'night'];
+      const next = order[(order.indexOf(state.beachTheme) + 1) % order.length];
+      setBeachTheme(next);
+    });
+    document.querySelectorAll('.beach-select-btn').forEach(btn => {
+      btn.addEventListener('click', () => setBeachTheme(btn.dataset.beach));
+    });
+    document.getElementById('btnWindSound').addEventListener('click', () => {
+      initWindAudio();
+      setWindSound(!state.windSoundOn);
+    });
+
+    // Sol Analog Joystick Kontrolü
+    const joyBase = document.getElementById('joystickBase');
+    const joyKnob = document.getElementById('joystickKnob');
+    let joyActive = false;
+    let joyPointerId = null;
+    const updateJoy = (clientX) => {
+      const rect = joyBase.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const maxDist = rect.width * 0.32;
+      const delta = Math.max(-maxDist, Math.min(maxDist, clientX - centerX));
+      joystickAxis = delta / maxDist;
+      joyKnob.style.transform = `translate(calc(-50% + ${delta}px), -50%)`;
+    };
+    const resetJoy = () => {
+      joyActive = false;
+      joyPointerId = null;
+      joystickAxis = 0;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+    };
+    joyBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyActive = true;
+      joyPointerId = e.pointerId;
+      joyBase.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX);
+    });
+    joyBase.addEventListener('pointermove', (e) => {
+      if (!joyActive || e.pointerId !== joyPointerId) return;
+      updateJoy(e.clientX);
+    });
+    joyBase.addEventListener('pointerup', resetJoy);
+    joyBase.addEventListener('pointercancel', resetJoy);
+
+    // Sağ Aksiyon Tuşları
+    document.getElementById('btnJump').addEventListener('pointerdown', (e) => { e.preventDefault(); playerJump(); });
+    document.getElementById('btnHit').addEventListener('pointerdown', (e) => { e.preventDefault(); playerAction('hit'); });
+    document.getElementById('btnLob').addEventListener('pointerdown', (e) => { e.preventDefault(); playerAction('lob'); });
+    document.getElementById('btnPlase').addEventListener('pointerdown', (e) => { e.preventDefault(); playerAction('fake'); });
+
+    // Klavye Kontrolleri
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') playerJump();
+      if (e.code === 'Space') { e.preventDefault(); playerAction('hit'); }
+      if (e.code === 'KeyS') playerAction('lob');
+      if (e.code === 'KeyF') playerAction('fake');
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    window.onload = () => {
+      updateHUD();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
